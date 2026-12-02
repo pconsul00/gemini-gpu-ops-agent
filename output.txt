@@ -1,0 +1,28 @@
+GPU ops agent | model: gemini-4-hydrogen | backend: gemini-api | metrics -> metrics.csv
+
+> Give me a one-paragraph health summary of the cluster right now.
+The cluster is degraded with 7 running jobs (`81200`, `81201`, `81203`, `81205`, `81209`, `81210`, `81211`) and 5 pending jobs across 4 nodes: `gpu-node-01` (`IDLE+MIXED`, job `81203`, GPU 0 borderline at 85 C) and `gpu-node-02` (`IDLE+MIXED`, jobs `81201`, `81205`, `81210`, `81211`) have zero hardware errors, whereas `gpu-node-03` (`MIXED`, job `81209`, `maintenance-test` reservation on GPUs 0–1) has 2 XID errors in 24h, GPU 0 pinned at its 500 W power limit (causing power throttling), and GPU 2 overheating at 91 C at 598/600 W (risking thermal throttling, instability, or further XID faults). Meanwhile, `gpu-node-04` is in `DRAIN` due to 1 ECC error on GPU 1 awaiting reset (blocking new allocations once job `81200` ends), which alongside the `gpu-node-03` reservation leaves 4-GPU job `81207` (`Resources`, submitted 12:02) and `81202` (`Priority`, submitted 12:15) queued for hours while `81204`, `81206`, and `81208` are held on `QOSMaxGRESPerUser`. Next steps: inspect `gpu-node-03` cooling and XID logs on GPUs 0 and 2 (and cap power/pause `81209` if temperatures remain above 85 C), reset and undrain `gpu-node-04` as soon as `81200` finishes, and release the `maintenance-test` reservation on `gpu-node-03` if unused to relieve the `Resources` backlog for `81207`.
+  (76.2s)
+
+> Are any GPUs running too hot or at their power limit? What should I do about it?
+Yes, **`gpu-node-03`** has both overheating and power-limit issues, with two other GPUs close to the thermal threshold:
+
+- **`gpu-node-03` GPU 2 (job `81209`):** Running at **91 C** (above the 85 C threshold) and **598 W / 600 W** at 100% utilization. Sustained temperatures above 85 C combined with near-max power draw cause thermal/power throttling and increase the risk of hardware faults or shutdowns (especially notable given **2 XID errors** on `gpu-node-03` in the last 24h).
+  - **Next step:** Inspect `gpu-node-03` chassis airflow/fans and `nvidia-smi` thermal throttling/XID logs immediately, and lower GPU 2's power cap (or drain `gpu-node-03` after `81209` completes/checkpoint-restart `81209`) if temperatures stay above 85 C.
+- **`gpu-node-03` GPU 0 (`maintenance-test` reservation):** Pinned at its power limit (**500 W / 500 W**, 88% utilization, 40 C), which means clocks are being power-capped and workload throughput is throttled.
+  - **Next step:** Check the `maintenance-test` job/workload on `gpu-node-03` GPU 0 and verify whether its 500 W power cap is intentional (compared to the 550–600 W limits on sibling GPUs).
+- **Borderline temperatures to watch:** **`gpu-node-01` GPU 0** (job `81203`) is right at **85 C** (341 W / 600 W, 97% utilization) and **`gpu-node-04` GPU 3** (job `81200`) is at **84 C** (310 W / 600 W, 97% utilization). Neither is above 85 C yet, so monitor them for upward drift while checking `gpu-node-01` / `gpu-node-04` fan curves during your cooling check.
+  (33.3s)
+
+> Why are jobs pending, and how many GPUs would free up if the scavenger jobs were preempted?
+  !! API error 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. 
+* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-4-hydrogen, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.
+Please retry in 11h27m3.758118962s.
+  -> rate limit or free-tier quota reached; wait a minute or try another model
+
+> Is gpu-node-04 safe to put back into service?
+  !! API error 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. 
+* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-4-hydrogen, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.
+Please retry in 11h25m15.283884215s.
+  -> rate limit or free-tier quota reached; wait a minute or try another model
+
