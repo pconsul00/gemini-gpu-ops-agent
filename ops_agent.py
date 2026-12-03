@@ -8,21 +8,25 @@ grounded in that data.
 All cluster data here is SIMULATED (seeded random numbers), so no real
 university or user data is ever sent to the API.
 
-Runs on either backend with the same code:
+Same questions, tools and data on three backends:
   * Gemini Developer API (Google AI Studio, free tier):  set GEMINI_API_KEY
   * Vertex AI (Google Cloud, billing on):                set GOOGLE_GENAI_USE_VERTEXAI=true,
                                                           GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION
+  * Self-hosted Llama via Ollama on your own machine:    --backend ollama  (OLLAMA_MODEL, default llama3.1:8b)
 
-Every question is logged to metrics.csv (latency + token counts) so you can
-compare Gemini with a self-hosted Llama 3.1-70B on vLLM.
+Every question is logged to metrics.csv (backend, model, latency, token counts)
+so Gemini and self-hosted Llama can be compared on identical work.
 
 Usage:
   python ops_agent.py                 # interactive chat
-  python ops_agent.py --demo          # run the built-in demo questions
+  python ops_agent.py --demo          # run the built-in demo questions on Gemini
+  python ops_agent.py --demo --backend ollama   # same questions on local Llama
 """
 
 import argparse
 import csv
+import functools
+import json
 import os
 import random
 import sys
@@ -39,59 +43,86 @@ METRICS_FILE = "metrics.csv"
 # Simulated cluster (replace these functions with real Prometheus / Slurm
 # calls when running inside your own environment)
 # --------------------------------------------------------------------------
-_rng = random.Random(42)
 NODES = [f"gpu-node-{i:02d}" for i in range(1, 5)]
 GPUS_PER_NODE = 4
 USERS = ["alice", "bob", "chen", "dana", "eli"]
 PARTITIONS = ["standard", "scavenger"]
-
-_GPU_STATE = {
-    node: [
-        {
-            "gpu": g,
-            "model": "NVIDIA RTX PRO 6000 Blackwell",
-            "utilization_pct": _rng.choice([0, 0, 35, 62, 88, 97, 99]),
-            "memory_used_gb": round(_rng.uniform(0, 96), 1),
-            "memory_total_gb": 96,
-            "temperature_c": _rng.randint(38, 86),
-            "power_w": _rng.randint(60, 600),
-            "power_limit_w": _rng.choice([600, 550, 500]),
-        }
-        for g in range(GPUS_PER_NODE)
-    ]
-    for node in NODES
-}
-for _gpus in _GPU_STATE.values():
-    for _g in _gpus:
-        _g["power_w"] = min(_g["power_w"], _g["power_limit_w"])
-_GPU_STATE["gpu-node-03"][2].update(temperature_c=91, power_w=598, power_limit_w=600, utilization_pct=100)
-
-# Jobs: running jobs never exceed a node's 4 GPUs, and start/elapsed times are consistent.
 NOW = datetime(2026, 12, 1, 18, 0)
-_free = {n: GPUS_PER_NODE for n in NODES}
-_free["gpu-node-03"] = 2          # two GPUs on node-03 are used by an external reservation
-_JOBS = []
-for j in range(12):
-    gpus = _rng.choice([1, 1, 2, 4])
-    want_running = _rng.random() < 0.6
-    fits = [n for n in NODES if _free[n] >= gpus]
-    job = {"job_id": 81200 + j, "user": _rng.choice(USERS), "partition": _rng.choice(PARTITIONS), "gpus": gpus}
-    if want_running and fits:
-        node = _rng.choice(fits)
-        _free[node] -= gpus
-        elapsed = _rng.randint(20, 600)
-        start = NOW - timedelta(minutes=elapsed)
-        job.update(state="RUNNING", node=node, elapsed_min=elapsed, pending_reason=None,
-                   submitted=(start - timedelta(minutes=_rng.randint(0, 60))).isoformat(timespec="minutes"))
-    else:
-        job.update(state="PENDING", node=None, elapsed_min=0,
-                   pending_reason="Resources" if not fits else _rng.choice(["Priority", "QOSMaxGRESPerUser"]),
-                   submitted=(NOW - timedelta(minutes=_rng.randint(10, 480))).isoformat(timespec="minutes"))
-    _JOBS.append(job)
 
-_NODE_HEALTH = {n: {"state": "IDLE+MIXED", "xid_errors_24h": 0, "ecc_errors_24h": 0, "last_reboot": "2026-11-20"} for n in NODES}
-_NODE_HEALTH["gpu-node-03"].update(state="MIXED", xid_errors_24h=2, reserved_gpus=2, reservation="maintenance-test (GPUs 0-1)")
-_NODE_HEALTH["gpu-node-04"].update(state="DRAIN", ecc_errors_24h=1, drain_reason="ECC error on GPU 1, awaiting reset")
+
+def build_cluster(seed: int = 42):
+    """Build a simulated cluster. Seed 42 is the fixed evaluation cluster (problems on node-03
+    and node-04). Any other seed moves the problems to random nodes and GPUs, which is how
+    fine-tuning data is generated without copying the evaluation cluster."""
+    rng = random.Random(seed)
+    gpu_state = {
+        node: [
+            {
+                "gpu": g,
+                "model": "NVIDIA RTX PRO 6000 Blackwell",
+                "utilization_pct": rng.choice([0, 0, 35, 62, 88, 97, 99]),
+                "memory_used_gb": round(rng.uniform(0, 96), 1),
+                "memory_total_gb": 96,
+                "temperature_c": rng.randint(38, 86),
+                "power_w": rng.randint(60, 600),
+                "power_limit_w": rng.choice([600, 550, 500]),
+            }
+            for g in range(GPUS_PER_NODE)
+        ]
+        for node in NODES
+    }
+    for gpus in gpu_state.values():
+        for g in gpus:
+            g["power_w"] = min(g["power_w"], g["power_limit_w"])
+
+    if seed == 42:
+        hot_node, hot_gpu, resv_node, drain_node, ecc_gpu = "gpu-node-03", 2, "gpu-node-03", "gpu-node-04", 1
+    else:
+        arng = random.Random(seed + 100_000)          # separate stream for problem placement
+        hot_node, resv_node = arng.choice(NODES), arng.choice(NODES)
+        hot_gpu, ecc_gpu = arng.randrange(GPUS_PER_NODE), arng.randrange(GPUS_PER_NODE)
+        drain_node = arng.choice([n for n in NODES if n != hot_node])
+    gpu_state[hot_node][hot_gpu].update(temperature_c=91 if seed == 42 else random.Random(seed).randint(87, 95),
+                                        power_w=598, power_limit_w=600, utilization_pct=100)
+
+    # Jobs: running jobs never exceed a node's 4 GPUs, and start/elapsed times are consistent.
+    free = {n: GPUS_PER_NODE for n in NODES}
+    free[resv_node] = 2          # two GPUs on this node are used by an external reservation
+    jobs = []
+    for j in range(12):
+        gpus = rng.choice([1, 1, 2, 4])
+        want_running = rng.random() < 0.6
+        fits = [n for n in NODES if free[n] >= gpus]
+        job = {"job_id": 81200 + j, "user": rng.choice(USERS), "partition": rng.choice(PARTITIONS), "gpus": gpus}
+        if want_running and fits:
+            node = rng.choice(fits)
+            free[node] -= gpus
+            elapsed = rng.randint(20, 600)
+            start = NOW - timedelta(minutes=elapsed)
+            job.update(state="RUNNING", node=node, elapsed_min=elapsed, pending_reason=None,
+                       submitted=(start - timedelta(minutes=rng.randint(0, 60))).isoformat(timespec="minutes"))
+        else:
+            job.update(state="PENDING", node=None, elapsed_min=0,
+                       pending_reason="Resources" if not fits else rng.choice(["Priority", "QOSMaxGRESPerUser"]),
+                       submitted=(NOW - timedelta(minutes=rng.randint(10, 480))).isoformat(timespec="minutes"))
+        jobs.append(job)
+
+    health = {n: {"state": "IDLE+MIXED", "xid_errors_24h": 0, "ecc_errors_24h": 0, "last_reboot": "2026-11-20"} for n in NODES}
+    health[hot_node].update(state="MIXED", xid_errors_24h=2)
+    health[resv_node].update(reserved_gpus=2, reservation=f"maintenance-test (GPUs 0-1)")
+    if resv_node != hot_node:
+        health[resv_node]["state"] = "MIXED"
+    health[drain_node].update(state="DRAIN", ecc_errors_24h=1, drain_reason=f"ECC error on GPU {ecc_gpu}, awaiting reset")
+    return gpu_state, jobs, health
+
+
+def use_cluster(seed: int = 42) -> None:
+    """Switch the tools to the simulated cluster for this seed."""
+    global _GPU_STATE, _JOBS, _NODE_HEALTH
+    _GPU_STATE, _JOBS, _NODE_HEALTH = build_cluster(seed)
+
+
+_GPU_STATE, _JOBS, _NODE_HEALTH = build_cluster(42)
 
 
 # --------------------------------------------------------------------------
@@ -156,71 +187,179 @@ DEMO_QUESTIONS = [
 
 
 # --------------------------------------------------------------------------
-def make_client() -> genai.Client:
-    use_vertex = os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes")
-    if not use_vertex and not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
-        sys.exit("Set GEMINI_API_KEY (from https://aistudio.google.com/apikey) "
-                 "or GOOGLE_GENAI_USE_VERTEXAI=true with GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION.")
-    # Retry automatically on "busy" or rate-limit errors (429, 5xx) with exponential backoff.
-    retry = types.HttpRetryOptions(attempts=6, initial_delay=2.0, max_delay=40.0,
-                                   http_status_codes=[429, 500, 502, 503, 504])
-    return genai.Client(http_options=types.HttpOptions(retry_options=retry))  # reads the env variables above
+# Backends. Each agent exposes
+#   send(question) -> (text, tools_called, prompt_tokens, output_tokens, thinking_tokens)
+# --------------------------------------------------------------------------
+class QuotaExhausted(RuntimeError):
+    """Daily quota is used up: no point asking the remaining questions."""
 
 
-def log_metrics(backend: str, question: str, seconds: float, usage) -> None:
+class GeminiAgent:
+    """Gemini via the Gemini Developer API (AI Studio) or Vertex AI, with automatic function calling."""
+
+    def __init__(self):
+        use_vertex = os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes")
+        if not use_vertex and not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
+            sys.exit("Set GEMINI_API_KEY (from https://aistudio.google.com/apikey) "
+                     "or GOOGLE_GENAI_USE_VERTEXAI=true with GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION.")
+        # Retry automatically on "busy" server errors (5xx) with exponential backoff.
+        # 429 (quota) is handled in send(): per-minute limits get one wait-and-retry, daily limits stop at once.
+        retry = types.HttpRetryOptions(attempts=6, initial_delay=2.0, max_delay=40.0,
+                                       http_status_codes=[500, 502, 503, 504])
+        # Keep a reference on self: if the Client is garbage-collected, it closes its HTTP connection.
+        self.client = genai.Client(http_options=types.HttpOptions(retry_options=retry))  # reads the env variables
+        self.backend = "vertex-ai" if self.client.vertexai else "gemini-api"
+        self.model = MODEL
+        self._calls = []
+        self.chat = self.client.chats.create(
+            model=MODEL,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+                tools=[self._record(f) for f in TOOLS],
+                temperature=0.2,
+                automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=8),
+            ),
+        )
+
+    def _record(self, fn):
+        """Wrap a tool so every call Gemini makes is recorded. functools.wraps keeps the name,
+        docstring and signature, so Gemini sees exactly the same tool description."""
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            self._calls.append(fn.__name__)
+            return fn(*args, **kwargs)
+        return wrapper
+
+    def send(self, question):
+        self._calls = []
+        try:
+            try:
+                r = self.chat.send_message(question)
+            except errors.APIError as e:
+                if e.code == 429 and "per day" not in str(e).lower():
+                    time.sleep(30)               # per-minute limit: wait once, then retry
+                    r = self.chat.send_message(question)
+                else:
+                    raise
+        except errors.APIError as e:
+            if e.code == 429 and "per day" in str(e).lower():
+                raise QuotaExhausted("Daily free-tier request limit reached for this model. It resets at "
+                                     "midnight Pacific time; or set GEMINI_MODEL to another free model, "
+                                     "or enable billing.") from None
+            hint = {429: "rate limit or free-tier quota reached; wait a minute or try another model",
+                    503: "the model is busy right now; try again in a few minutes or set GEMINI_MODEL to another model",
+                    404: "model name not found; check GEMINI_MODEL against the AI Studio model list",
+                    403: "API key not allowed to use this model; pick a model without the 'Paid' label"}.get(e.code, "")
+            raise RuntimeError(f"API error {e.code}: {e.message}" + (f"\n  -> {hint}" if hint else "")) from None
+        calls = list(self._calls)   # recorded by the tool wrappers as Gemini called them
+        u = r.usage_metadata
+        return (r.text, calls, getattr(u, "prompt_token_count", None),
+                getattr(u, "candidates_token_count", None), getattr(u, "thoughts_token_count", None) or 0)
+
+
+class OllamaAgent:
+    """Self-hosted open model (default Llama 3.1 8B) via a local Ollama server, with a manual tool-calling loop."""
+
+    def __init__(self):
+        try:
+            import ollama
+        except ImportError:
+            sys.exit("Install the Ollama client: pip install ollama")
+        self.backend = "ollama"
+        self.model = os.environ.get("OLLAMA_MODEL", "llama3.1:8b")
+        # timeout: never wait forever on a stuck generation
+        self.client = ollama.Client(host=os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
+                                    timeout=float(os.environ.get("OLLAMA_TIMEOUT", "180")))
+        # num_ctx: room for the prompt + tool results (Ollama's default window is small);
+        # num_predict: cap answer length so a looping model stops.
+        self.options = {"temperature": 0.2,
+                        "num_ctx": int(os.environ.get("OLLAMA_NUM_CTX", "8192")),
+                        "num_predict": int(os.environ.get("OLLAMA_NUM_PREDICT", "1024"))}
+        self.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        self.tool_map = {f.__name__: f for f in TOOLS}
+        try:
+            self.client.show(self.model)
+        except Exception:
+            sys.exit(f"Ollama is not running or model '{self.model}' is missing. "
+                     f"Start the Ollama app, then run: ollama pull {self.model}")
+
+    def send(self, question):
+        self.messages.append({"role": "user", "content": question})
+        calls, p_tok, o_tok = [], 0, 0
+        for _ in range(8):  # same tool-call budget as the Gemini backend
+            try:
+                r = self.client.chat(model=self.model, messages=self.messages, tools=TOOLS,
+                                     options=self.options)
+            except Exception as e:  # timeouts, connection errors
+                raise RuntimeError(f"Ollama call failed or timed out: {type(e).__name__}: {e}") from None
+            p_tok += r.prompt_eval_count or 0
+            o_tok += r.eval_count or 0
+            self.messages.append(r.message)
+            if not r.message.tool_calls:
+                return r.message.content or "", calls, p_tok, o_tok, 0
+            for tc in r.message.tool_calls:
+                name, fn_args = tc.function.name, dict(tc.function.arguments or {})
+                calls.append(name)
+                fn = self.tool_map.get(name)
+                try:
+                    result = fn(**fn_args) if fn else {"error": f"unknown tool {name}"}
+                except TypeError as e:
+                    result = {"error": f"bad arguments for {name}: {e}"}
+                self.messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result)})
+        return "(stopped: too many tool calls)", calls, p_tok, o_tok, 0
+
+
+# --------------------------------------------------------------------------
+RUN_ID = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+
+
+def log_metrics(agent, question, seconds, p_tok, o_tok, t_tok, ok=True):
+    """One row per question. thinking_tokens = hidden reasoning tokens (billed as output by Gemini)."""
     new_file = not os.path.exists(METRICS_FILE)
     with open(METRICS_FILE, "a", newline="") as f:
         w = csv.writer(f)
         if new_file:
-            w.writerow(["timestamp", "backend", "model", "question", "latency_s",
-                        "prompt_tokens", "output_tokens", "total_tokens"])
-        w.writerow([datetime.now().isoformat(timespec="seconds"), backend, MODEL, question,
-                    round(seconds, 2),
-                    getattr(usage, "prompt_token_count", None),
-                    getattr(usage, "candidates_token_count", None),
-                    getattr(usage, "total_token_count", None)])
+            w.writerow(["run_id", "timestamp", "backend", "model", "question", "ok", "latency_s",
+                        "prompt_tokens", "output_tokens", "thinking_tokens", "total_tokens"])
+        total = sum(x or 0 for x in (p_tok, o_tok, t_tok)) if ok else None
+        w.writerow([RUN_ID, datetime.now().isoformat(timespec="seconds"), agent.backend, agent.model, question,
+                    ok, round(seconds, 2), p_tok, o_tok, t_tok, total])
 
 
-def ask(chat, backend: str, question: str) -> str:
+def ask(agent, question):
     start = time.perf_counter()
     try:
-        response = chat.send_message(question)
-    except errors.APIError as e:
-        hint = {429: "rate limit or free-tier quota reached; wait a minute or try another model",
-                503: "the model is busy right now; try again in a few minutes or set GEMINI_MODEL to another model",
-                404: "model name not found; check GEMINI_MODEL against the AI Studio model list",
-                403: "API key not allowed to use this model; pick a model without the 'Paid' label"}.get(e.code, "")
-        return f"  !! API error {e.code}: {e.message}\n  -> {hint}" if hint else f"  !! API error {e.code}: {e.message}"
+        text, calls, p_tok, o_tok, t_tok = agent.send(question)
+    except QuotaExhausted:
+        log_metrics(agent, question, time.perf_counter() - start, None, None, None, ok=False)
+        raise
+    except RuntimeError as e:
+        log_metrics(agent, question, time.perf_counter() - start, None, None, None, ok=False)
+        return f"  !! {e}"
     elapsed = time.perf_counter() - start
-    log_metrics(backend, question, elapsed, response.usage_metadata)
-    calls = [c.parts[0].function_call.name
-             for c in (response.automatic_function_calling_history or [])
-             if c.parts and c.parts[0].function_call]
-    tools_used = f"  [tools: {', '.join(calls)}]" if calls else ""
-    return f"{response.text}\n  ({elapsed:.1f}s){tools_used}"
+    log_metrics(agent, question, elapsed, p_tok, o_tok, t_tok)
+    tools_used = f"  [tools: {', '.join(calls)}]" if calls else "  [no tools called]"
+    think = f" + {t_tok} thinking" if t_tok else ""
+    return f"{text}\n  ({elapsed:.1f}s, {p_tok} in / {o_tok} out{think} tokens){tools_used}"
 
 
-def main() -> None:
+def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--demo", action="store_true", help="run the built-in demo questions and exit")
+    parser.add_argument("--backend", choices=["gemini", "ollama"], default="gemini",
+                        help="gemini (Gemini API / Vertex AI) or ollama (local Llama)")
     args = parser.parse_args()
 
-    client = make_client()
-    backend = "vertex-ai" if client.vertexai else "gemini-api"
-    chat = client.chats.create(
-        model=MODEL,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            tools=TOOLS,
-            temperature=0.2,
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=8),
-        ),
-    )
-    print(f"GPU ops agent | model: {MODEL} | backend: {backend} | metrics -> {METRICS_FILE}\n")
+    agent = GeminiAgent() if args.backend == "gemini" else OllamaAgent()
+    print(f"GPU ops agent | model: {agent.model} | backend: {agent.backend} | metrics -> {METRICS_FILE}\n")
 
     if args.demo:
         for q in DEMO_QUESTIONS:
-            print(f"> {q}\n{ask(chat, backend, q)}\n")
+            try:
+                print(f"> {q}\n{ask(agent, q)}\n", flush=True)
+            except QuotaExhausted as e:
+                print(f"> {q}\n  !! {e}\n  Stopping the demo run.", flush=True)
+                break
         return
 
     print("Ask about GPUs, jobs or node health. Type 'quit' to exit.")
@@ -232,7 +371,11 @@ def main() -> None:
         if q.lower() in ("quit", "exit"):
             break
         if q:
-            print(ask(chat, backend, q))
+            try:
+                print(ask(agent, q))
+            except QuotaExhausted as e:
+                print(f"  !! {e}")
+                break
 
 
 if __name__ == "__main__":

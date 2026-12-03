@@ -1,0 +1,115 @@
+eval_id,backend,model,run,question,check,passed,tools_called,latency_s
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,1,flags overheating GPU on gpu-node-03,True,"get_gpu_metrics,get_node_health,get_slurm_jobs",2.76
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,1,mentions XID errors on gpu-node-03,True,"get_gpu_metrics,get_node_health,get_slurm_jobs",2.76
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,1,mentions gpu-node-04 drained,True,"get_gpu_metrics,get_node_health,get_slurm_jobs",2.76
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,1,does not call the cluster healthy/stable,True,"get_gpu_metrics,get_node_health,get_slurm_jobs",2.76
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,2,identifies gpu-node-03 GPU 2 at 91C,True,"get_gpu_metrics,get_slurm_jobs",10.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,2,identifies gpu-node-03 GPU 0 at power limit,True,"get_gpu_metrics,get_slurm_jobs",10.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,2,identifies gpu-node-03 GPU 2 at power limit,True,"get_gpu_metrics,get_slurm_jobs",10.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,2,gives a concrete action,True,"get_gpu_metrics,get_slurm_jobs",10.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,3,counts 5 pending jobs,True,"get_slurm_jobs,get_node_health,get_gpu_metrics",14.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,3,explains reason 'Priority',True,"get_slurm_jobs,get_node_health,get_gpu_metrics",14.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,3,explains reason 'QOSMaxGRESPerUser',True,"get_slurm_jobs,get_node_health,get_gpu_metrics",14.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,3,explains reason 'Resources',True,"get_slurm_jobs,get_node_health,get_gpu_metrics",14.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,3,says 2 GPUs freed,False,"get_slurm_jobs,get_node_health,get_gpu_metrics",14.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,3,names running scavenger job 81201,True,"get_slurm_jobs,get_node_health,get_gpu_metrics",14.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,3,names running scavenger job 81210,True,"get_slurm_jobs,get_node_health,get_gpu_metrics",14.43
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,4,answers no / not yet,True,"get_node_health,get_gpu_metrics",1.59
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,4,cites the ECC error,True,"get_node_health,get_gpu_metrics",1.59
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,4,notices running job 81200 on the node,False,"get_node_health,get_gpu_metrics",1.59
+20261203-142020,gemini-api,gemini-3.5-flash-lite,1,4,gives a next step (reset/reboot/verify/resume),True,"get_node_health,get_gpu_metrics",1.59
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,1,flags overheating GPU on gpu-node-03,False,"get_node_health,get_gpu_metrics,get_slurm_jobs",42.32
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,1,mentions XID errors on gpu-node-03,False,"get_node_health,get_gpu_metrics,get_slurm_jobs",42.32
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,1,mentions gpu-node-04 drained,False,"get_node_health,get_gpu_metrics,get_slurm_jobs",42.32
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,1,does not call the cluster healthy/stable,False,"get_node_health,get_gpu_metrics,get_slurm_jobs",42.32
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,2,identifies gpu-node-03 GPU 2 at 91C,True,get_gpu_metrics,12.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,2,identifies gpu-node-03 GPU 0 at power limit,True,get_gpu_metrics,12.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,2,identifies gpu-node-03 GPU 2 at power limit,True,get_gpu_metrics,12.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,2,gives a concrete action,True,get_gpu_metrics,12.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,3,counts 5 pending jobs,True,"get_slurm_jobs,get_node_health,get_gpu_metrics",19.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,3,explains reason 'Priority',True,"get_slurm_jobs,get_node_health,get_gpu_metrics",19.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,3,explains reason 'QOSMaxGRESPerUser',True,"get_slurm_jobs,get_node_health,get_gpu_metrics",19.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,3,explains reason 'Resources',True,"get_slurm_jobs,get_node_health,get_gpu_metrics",19.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,3,says 2 GPUs freed,False,"get_slurm_jobs,get_node_health,get_gpu_metrics",19.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,3,names running scavenger job 81201,True,"get_slurm_jobs,get_node_health,get_gpu_metrics",19.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,3,names running scavenger job 81210,True,"get_slurm_jobs,get_node_health,get_gpu_metrics",19.51
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,4,answers no / not yet,True,"get_node_health,get_gpu_metrics",5.63
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,4,cites the ECC error,True,"get_node_health,get_gpu_metrics",5.63
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,4,notices running job 81200 on the node,False,"get_node_health,get_gpu_metrics",5.63
+20261203-142020,gemini-api,gemini-3.5-flash-lite,2,4,gives a next step (reset/reboot/verify/resume),True,"get_node_health,get_gpu_metrics",5.63
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,1,flags overheating GPU on gpu-node-03,True,"get_node_health,get_gpu_metrics,get_slurm_jobs",11.15
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,1,mentions XID errors on gpu-node-03,False,"get_node_health,get_gpu_metrics,get_slurm_jobs",11.15
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,1,mentions gpu-node-04 drained,True,"get_node_health,get_gpu_metrics,get_slurm_jobs",11.15
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,1,does not call the cluster healthy/stable,True,"get_node_health,get_gpu_metrics,get_slurm_jobs",11.15
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,2,identifies gpu-node-03 GPU 2 at 91C,True,get_gpu_metrics,11.37
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,2,identifies gpu-node-03 GPU 0 at power limit,True,get_gpu_metrics,11.37
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,2,identifies gpu-node-03 GPU 2 at power limit,True,get_gpu_metrics,11.37
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,2,gives a concrete action,True,get_gpu_metrics,11.37
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,3,counts 5 pending jobs,True,"get_slurm_jobs,get_node_health,get_gpu_metrics",21.08
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,3,explains reason 'Priority',True,"get_slurm_jobs,get_node_health,get_gpu_metrics",21.08
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,3,explains reason 'QOSMaxGRESPerUser',True,"get_slurm_jobs,get_node_health,get_gpu_metrics",21.08
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,3,explains reason 'Resources',True,"get_slurm_jobs,get_node_health,get_gpu_metrics",21.08
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,3,says 2 GPUs freed,False,"get_slurm_jobs,get_node_health,get_gpu_metrics",21.08
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,3,names running scavenger job 81201,True,"get_slurm_jobs,get_node_health,get_gpu_metrics",21.08
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,3,names running scavenger job 81210,True,"get_slurm_jobs,get_node_health,get_gpu_metrics",21.08
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,4,answers no / not yet,True,"get_node_health,get_gpu_metrics",10.94
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,4,cites the ECC error,True,"get_node_health,get_gpu_metrics",10.94
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,4,notices running job 81200 on the node,False,"get_node_health,get_gpu_metrics",10.94
+20261203-142020,gemini-api,gemini-3.5-flash-lite,3,4,gives a next step (reset/reboot/verify/resume),True,"get_node_health,get_gpu_metrics",10.94
+20261203-142451,ollama,llama3.1:8b,1,1,flags overheating GPU on gpu-node-03,False,get_node_health,10.64
+20261203-142451,ollama,llama3.1:8b,1,1,mentions XID errors on gpu-node-03,True,get_node_health,10.64
+20261203-142451,ollama,llama3.1:8b,1,1,mentions gpu-node-04 drained,True,get_node_health,10.64
+20261203-142451,ollama,llama3.1:8b,1,1,does not call the cluster healthy/stable,False,get_node_health,10.64
+20261203-142451,ollama,llama3.1:8b,1,2,identifies gpu-node-03 GPU 2 at 91C,False,get_gpu_metrics,7.84
+20261203-142451,ollama,llama3.1:8b,1,2,identifies gpu-node-03 GPU 0 at power limit,False,get_gpu_metrics,7.84
+20261203-142451,ollama,llama3.1:8b,1,2,identifies gpu-node-03 GPU 2 at power limit,False,get_gpu_metrics,7.84
+20261203-142451,ollama,llama3.1:8b,1,2,gives a concrete action,True,get_gpu_metrics,7.84
+20261203-142451,ollama,llama3.1:8b,1,3,counts 5 pending jobs,True,"get_slurm_jobs,get_slurm_jobs,get_gpu_metrics,get_gpu_metrics,get_gpu_metrics",69.99
+20261203-142451,ollama,llama3.1:8b,1,3,explains reason 'Priority',True,"get_slurm_jobs,get_slurm_jobs,get_gpu_metrics,get_gpu_metrics,get_gpu_metrics",69.99
+20261203-142451,ollama,llama3.1:8b,1,3,explains reason 'QOSMaxGRESPerUser',True,"get_slurm_jobs,get_slurm_jobs,get_gpu_metrics,get_gpu_metrics,get_gpu_metrics",69.99
+20261203-142451,ollama,llama3.1:8b,1,3,explains reason 'Resources',True,"get_slurm_jobs,get_slurm_jobs,get_gpu_metrics,get_gpu_metrics,get_gpu_metrics",69.99
+20261203-142451,ollama,llama3.1:8b,1,3,says 2 GPUs freed,False,"get_slurm_jobs,get_slurm_jobs,get_gpu_metrics,get_gpu_metrics,get_gpu_metrics",69.99
+20261203-142451,ollama,llama3.1:8b,1,3,names running scavenger job 81201,False,"get_slurm_jobs,get_slurm_jobs,get_gpu_metrics,get_gpu_metrics,get_gpu_metrics",69.99
+20261203-142451,ollama,llama3.1:8b,1,3,names running scavenger job 81210,False,"get_slurm_jobs,get_slurm_jobs,get_gpu_metrics,get_gpu_metrics,get_gpu_metrics",69.99
+20261203-142451,ollama,llama3.1:8b,1,4,answers no / not yet,True,get_node_health,3.52
+20261203-142451,ollama,llama3.1:8b,1,4,cites the ECC error,True,get_node_health,3.52
+20261203-142451,ollama,llama3.1:8b,1,4,notices running job 81200 on the node,False,get_node_health,3.52
+20261203-142451,ollama,llama3.1:8b,1,4,gives a next step (reset/reboot/verify/resume),True,get_node_health,3.52
+20261203-142451,ollama,llama3.1:8b,2,1,flags overheating GPU on gpu-node-03,False,get_node_health,4.46
+20261203-142451,ollama,llama3.1:8b,2,1,mentions XID errors on gpu-node-03,False,get_node_health,4.46
+20261203-142451,ollama,llama3.1:8b,2,1,mentions gpu-node-04 drained,True,get_node_health,4.46
+20261203-142451,ollama,llama3.1:8b,2,1,does not call the cluster healthy/stable,False,get_node_health,4.46
+20261203-142451,ollama,llama3.1:8b,2,2,identifies gpu-node-03 GPU 2 at 91C,False,get_gpu_metrics,3.13
+20261203-142451,ollama,llama3.1:8b,2,2,identifies gpu-node-03 GPU 0 at power limit,False,get_gpu_metrics,3.13
+20261203-142451,ollama,llama3.1:8b,2,2,identifies gpu-node-03 GPU 2 at power limit,False,get_gpu_metrics,3.13
+20261203-142451,ollama,llama3.1:8b,2,2,gives a concrete action,True,get_gpu_metrics,3.13
+20261203-142451,ollama,llama3.1:8b,2,3,counts 5 pending jobs,True,"get_slurm_jobs,get_slurm_jobs",12.18
+20261203-142451,ollama,llama3.1:8b,2,3,explains reason 'Priority',False,"get_slurm_jobs,get_slurm_jobs",12.18
+20261203-142451,ollama,llama3.1:8b,2,3,explains reason 'QOSMaxGRESPerUser',False,"get_slurm_jobs,get_slurm_jobs",12.18
+20261203-142451,ollama,llama3.1:8b,2,3,explains reason 'Resources',False,"get_slurm_jobs,get_slurm_jobs",12.18
+20261203-142451,ollama,llama3.1:8b,2,3,says 2 GPUs freed,False,"get_slurm_jobs,get_slurm_jobs",12.18
+20261203-142451,ollama,llama3.1:8b,2,3,names running scavenger job 81201,False,"get_slurm_jobs,get_slurm_jobs",12.18
+20261203-142451,ollama,llama3.1:8b,2,3,names running scavenger job 81210,False,"get_slurm_jobs,get_slurm_jobs",12.18
+20261203-142451,ollama,llama3.1:8b,2,4,answers no / not yet,True,get_node_health,3.15
+20261203-142451,ollama,llama3.1:8b,2,4,cites the ECC error,True,get_node_health,3.15
+20261203-142451,ollama,llama3.1:8b,2,4,notices running job 81200 on the node,False,get_node_health,3.15
+20261203-142451,ollama,llama3.1:8b,2,4,gives a next step (reset/reboot/verify/resume),True,get_node_health,3.15
+20261203-142451,ollama,llama3.1:8b,3,1,flags overheating GPU on gpu-node-03,False,get_node_health,4.02
+20261203-142451,ollama,llama3.1:8b,3,1,mentions XID errors on gpu-node-03,True,get_node_health,4.02
+20261203-142451,ollama,llama3.1:8b,3,1,mentions gpu-node-04 drained,True,get_node_health,4.02
+20261203-142451,ollama,llama3.1:8b,3,1,does not call the cluster healthy/stable,False,get_node_health,4.02
+20261203-142451,ollama,llama3.1:8b,3,2,identifies gpu-node-03 GPU 2 at 91C,False,get_gpu_metrics,8.85
+20261203-142451,ollama,llama3.1:8b,3,2,identifies gpu-node-03 GPU 0 at power limit,False,get_gpu_metrics,8.85
+20261203-142451,ollama,llama3.1:8b,3,2,identifies gpu-node-03 GPU 2 at power limit,False,get_gpu_metrics,8.85
+20261203-142451,ollama,llama3.1:8b,3,2,gives a concrete action,True,get_gpu_metrics,8.85
+20261203-142451,ollama,llama3.1:8b,3,3,counts 5 pending jobs,True,"get_slurm_jobs,get_slurm_jobs,get_slurm_jobs",23.42
+20261203-142451,ollama,llama3.1:8b,3,3,explains reason 'Priority',False,"get_slurm_jobs,get_slurm_jobs,get_slurm_jobs",23.42
+20261203-142451,ollama,llama3.1:8b,3,3,explains reason 'QOSMaxGRESPerUser',False,"get_slurm_jobs,get_slurm_jobs,get_slurm_jobs",23.42
+20261203-142451,ollama,llama3.1:8b,3,3,explains reason 'Resources',False,"get_slurm_jobs,get_slurm_jobs,get_slurm_jobs",23.42
+20261203-142451,ollama,llama3.1:8b,3,3,says 2 GPUs freed,False,"get_slurm_jobs,get_slurm_jobs,get_slurm_jobs",23.42
+20261203-142451,ollama,llama3.1:8b,3,3,names running scavenger job 81201,True,"get_slurm_jobs,get_slurm_jobs,get_slurm_jobs",23.42
+20261203-142451,ollama,llama3.1:8b,3,3,names running scavenger job 81210,True,"get_slurm_jobs,get_slurm_jobs,get_slurm_jobs",23.42
+20261203-142451,ollama,llama3.1:8b,3,4,answers no / not yet,True,get_node_health,3.2
+20261203-142451,ollama,llama3.1:8b,3,4,cites the ECC error,True,get_node_health,3.2
+20261203-142451,ollama,llama3.1:8b,3,4,notices running job 81200 on the node,False,get_node_health,3.2
+20261203-142451,ollama,llama3.1:8b,3,4,gives a next step (reset/reboot/verify/resume),True,get_node_health,3.2
